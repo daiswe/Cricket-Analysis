@@ -40,6 +40,7 @@ class Settings(BaseModel):
 
     # HuggingFace
     HUGGINGFACE_USERNAME: str
+    HUGGINGFACE_REPO_NAME: str
     HUGGINGFACE_API_KEY: SecretStr
     HUGGINGFACE_CONCURRENCY: int
 
@@ -242,6 +243,7 @@ def get_settings() -> Settings:
         OPENROUTER_VLM=getenv("OPENROUTER_VLM", "qwen/qwen2.5-vl-72b-instruct:free"),
         # HuggingFace
         HUGGINGFACE_USERNAME=getenv("HF_USER", ""),
+        HUGGINGFACE_REPO_NAME=getenv("HF_REPO_NAME", "ScoreVision"),
         HUGGINGFACE_API_KEY=getenv("HF_TOKEN", ""),
         HUGGINGFACE_CONCURRENCY=int(getenv("HUGGINGFACE_CONCURRENCY", 2)),
         # Generic Cloudflare R2 (manifest publishing)

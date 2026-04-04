@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
-from scorevision.miner.private_track.logging import log_startup_config
+from scorevision.miner.private_track.log_config import log_startup_config
 from scorevision.miner.private_track.routes import handle_challenge
 from scorevision.miner.private_track.security import get_security_dependencies
 from scorevision.utils.schemas import ChallengeRequest, ChallengeResponse

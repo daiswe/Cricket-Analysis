@@ -9,6 +9,8 @@ from scorevision.cli.elements import elements_cli
 from scorevision.cli.manifest import manifest_cli
 from scorevision.utils.logging import setup_logging
 from scorevision.utils.settings import get_settings
+from scorevision.cli.private_track_miner import commit_on_chain, get_miner_config
+from scorevision.utils.docker_helpers import DockerImage
 
 logger = getLogger(__name__)
 
@@ -45,6 +47,21 @@ def pt_deploy_miner_cmd(
     setup_logging()
     run(deploy_miner(tag, no_push, no_commit, no_start, element_id))
 
+@app.command("commit-pt-miner")
+@click.option("--tag", required=True, help="Docker image tag (e.g., v1.0.0)")
+@click.option("--digest", required=True, help="Docker image digest")
+@click.option(
+    "--element-id",
+    default=None,
+    help="Private track element ID to commit. If omitted, the CLI prompts from manifest private elements.",
+)
+def commit_pt_miner_cmd(tag: str, digest: str, element_id: str | None):
+    from scorevision.cli.private_track_miner import commit_miner
+    setup_logging()
+    
+    username, repo_name = get_miner_config()
+    run(commit_on_chain(DockerImage(repository=f"ghcr.io/{username}/{repo_name}", tag=tag), element_id, image_digest=digest))
+
 
 @app.command("deploy-os-miner")
 @click.option("--model-path", default=None, help="Local path to model artifacts. If none provided, upload skipped")
@@ -68,6 +85,30 @@ def os_deploy_miner_cmd(model_path: Path | None, revision: str | None, no_deploy
         )
     except Exception as e:
         click.echo(e)
+
+@app.command("commit-os-miner")
+@click.option("--hf-revision", required=True, help="HF revision to commit.")
+@click.option("--chute-id", required=True, help="Chute ID to commit.")
+@click.option("--chute-slug", required=True, help="Chute slug to commit.")
+@click.option("--element-id", required=True, help="Element ID to commit.")
+@click.option("--model", required=False, default=None, help="Model to use for commitment. If omitted, the default model will be used.")
+@click.option("--hotkey", required=False, default=None, help="Hotkey to use for commitment. If omitted, the default hotkey will be used.")
+def commit_os_miner(hf_revision: str, chute_id: str, chute_slug: str, element_id: str, model: str | None, hotkey: str | None):
+    from scorevision.utils.bittensor_helpers import on_chain_commit
+    setup_logging()
+
+    run(
+        on_chain_commit(
+            skip=False,
+            revision=hf_revision,
+            chute_id=chute_id,
+            chute_slug=chute_slug,
+            element_id=element_id,
+            model=model,
+            hotkey=hotkey,
+        )
+    )
+
 
 @app.command("runner")
 def runner_cmd():

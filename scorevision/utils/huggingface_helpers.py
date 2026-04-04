@@ -13,7 +13,7 @@ logger = getLogger(__name__)
 def get_huggingface_repo_name() -> str:
     settings = get_settings()
     # nickname = settings.BITTENSOR_WALLET_HOT
-    return f"{settings.HUGGINGFACE_USERNAME}/ScoreVision"  # -{nickname}"
+    return f"{settings.HUGGINGFACE_USERNAME}/{settings.HUGGINGFACE_REPO_NAME}"  # -{nickname}"
 
 
 def verify_huggingface_repo_name_exists(hf_api: HfApi) -> None:

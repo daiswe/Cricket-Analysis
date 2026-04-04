@@ -3,7 +3,7 @@ from fastapi import HTTPException
 from scorevision.miner.private_track.predictor import predict_actions
 from scorevision.miner.private_track.video import delete_video, download_video
 from scorevision.utils.schemas import ChallengeRequest, ChallengeResponse
-from scorevision.miner.private_track.logging import logger
+from scorevision.miner.private_track.log_config import logger
 
 
 async def handle_challenge(request: ChallengeRequest) -> ChallengeResponse:
