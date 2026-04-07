@@ -32,16 +32,19 @@ Confirm `CHUTES_API_KEY` is a developer key.
 For chute structure and local/live testing flow, use `example_miner/README.md`.
 
 ## 4. Customize the Chute Template
-Edit the files inside `scorevision/miner/open_source/chute_template/` to load and serve your model:
-- `setup.py` – install dependencies and fetch artifacts.
-- `load.py` – initialize model weights and supporting assets.
-- `predict.py` – handle inference requests from the validator runner.
+The open-source deploy flow uses the template files inside `scorevision/miner/open_source/chute_template/`:
+- `turbovision_chute.py.j2` – main Chute template rendered by the CLI for build/deploy.
+- `schemas.py` – shared schema definitions used by the template.
+
+Your model implementation lives in your Hugging Face repo (see `example_miner/README.md`):
+- `miner.py` – required miner entrypoint loaded by the Chute template.
+- `chute_config.yml` – optional Chutes runtime/image configuration.
 
 ## 5. Push, Deploy, Commit
 Deploy with the current CLI command:
 
 ```bash
-sv -v push --model-path <path_to_model_assets> --element-id <element_id>
+sv -v deploy-os-miner --model-path <path_to_model_assets> --element-id <element_id>
 ```
 
 Useful flags:
@@ -49,7 +52,7 @@ Useful flags:
 - `--no-deploy`: upload/update HF only.
 - `--no-commit`: skip chain commit and print payload only.
 
-If `--element-id` is omitted (and commit is enabled), `sv push` reads the active manifest and prompts you to choose an element.
+If `--element-id` is omitted (and commit is enabled), `sv deploy-os-miner` reads the active manifest and prompts you to choose an element.
 
 ## 6. Validate Deployment Health
 Use Chutes dashboard and instance logs:
