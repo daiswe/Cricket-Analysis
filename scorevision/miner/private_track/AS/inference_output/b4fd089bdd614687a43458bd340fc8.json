@@ -1,0 +1,109 @@
+{
+    "predictions": [
+        {
+            "frame": 0,
+            "label": "HIGH PASS",
+            "confidence": 0.379150390625
+        },
+        {
+            "frame": 50,
+            "label": "DRIVE",
+            "confidence": 0.948974609375
+        },
+        {
+            "frame": 74,
+            "label": "DRIVE",
+            "confidence": 0.67919921875
+        },
+        {
+            "frame": 132,
+            "label": "PASS",
+            "confidence": 0.5681965947151184
+        },
+        {
+            "frame": 156,
+            "label": "PASS",
+            "confidence": 0.9403076171875
+        },
+        {
+            "frame": 172,
+            "label": "DRIVE",
+            "confidence": 0.30938720703125
+        },
+        {
+            "frame": 194,
+            "label": "PASS",
+            "confidence": 0.8695068359375
+        },
+        {
+            "frame": 214,
+            "label": "DRIVE",
+            "confidence": 0.8779296875
+        },
+        {
+            "frame": 236,
+            "label": "PASS",
+            "confidence": 0.4361572265625
+        },
+        {
+            "frame": 262,
+            "label": "DRIVE",
+            "confidence": 0.656982421875
+        },
+        {
+            "frame": 304,
+            "label": "PASS",
+            "confidence": 0.9783935546875
+        },
+        {
+            "frame": 324,
+            "label": "DRIVE",
+            "confidence": 0.835205078125
+        },
+        {
+            "frame": 348,
+            "label": "DRIVE",
+            "confidence": 0.5064697265625
+        },
+        {
+            "frame": 382,
+            "label": "PASS",
+            "confidence": 0.9737548828125
+        },
+        {
+            "frame": 414,
+            "label": "DRIVE",
+            "confidence": 0.969970703125
+        },
+        {
+            "frame": 542,
+            "label": "PASS",
+            "confidence": 0.96630859375
+        },
+        {
+            "frame": 580,
+            "label": "DRIVE",
+            "confidence": 0.9052734375
+        },
+        {
+            "frame": 618,
+            "label": "PASS",
+            "confidence": 0.974609375
+        },
+        {
+            "frame": 658,
+            "label": "DRIVE",
+            "confidence": 0.96923828125
+        },
+        {
+            "frame": 716,
+            "label": "PASS",
+            "confidence": 0.978515625
+        },
+        {
+            "frame": 738,
+            "label": "DRIVE",
+            "confidence": 0.5947265625
+        }
+    ]
+}

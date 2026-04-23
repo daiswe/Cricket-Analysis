@@ -1,7 +1,8 @@
 import subprocess
+import sys
+import importlib.util
 from pathlib import Path
 from pydantic import BaseModel, Field
-from ball_action_spotting.scripts.ball_action.customized_predict import predict_video_from_path
 
 class FramePrediction(BaseModel):
     frame: int = Field(ge=0)
@@ -11,6 +12,18 @@ class FramePrediction(BaseModel):
 
 
 def predict_actions(video_path: Path) -> list[FramePrediction]:
+    as_dir = Path(__file__).resolve().parent / "AS"
+    if str(as_dir) not in sys.path:  # Make AS local packages importable (util/, model/, dataset/)
+        sys.path.insert(0, str(as_dir))
+
+    inference_module_path = as_dir / "inference.py"
+    module_spec = importlib.util.spec_from_file_location("as_inference", inference_module_path)
+    if module_spec is None or module_spec.loader is None:
+        raise RuntimeError(f"Could not load inference module from {inference_module_path}")
+    inference_module = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(inference_module)
+    run_video_inference = inference_module.run_video_inference
+
     resized_path = video_path.parent / (video_path.stem + "_resized.mkv")
 
     if not resized_path.exists():
@@ -25,20 +38,25 @@ def predict_actions(video_path: Path) -> list[FramePrediction]:
             check=True,
         )
 
-    results = predict_video_from_path(
+
+    results = run_video_inference(
         video_path=resized_path,
-        experiment="ball_finetune_long_004",
-        fold=0,
-        gpu_id=0,
+        model_name="SoccerNetBall_challenge1",
+        inference_threshold=0.1,
     )
 
     predictions = []
-    for frame_id, action in results:
-        if action.lower() == "pass":    
-            predictions.append(FramePrediction(frame=frame_id, action=action))
+    for result in results:
+        predictions.append(
+            FramePrediction(
+                frame=int(result["frame"]),
+                action=str(result["label"]),
+                confidence=float(result.get("confidence", 1.0)),
+            )
+        )
 
     return predictions
 
 if __name__ == "__main__":
-    predictions = predict_actions(Path("/root/workspace/smart/b4fd089bdd614687a43458bd340fc8_timeline.mp4"))
+    predictions = predict_actions(Path("/root/workspace/smart/private-track/benchmark-platform/backend/storage/challenges/007927500-54555/video.mp4"))
     print(predictions)
