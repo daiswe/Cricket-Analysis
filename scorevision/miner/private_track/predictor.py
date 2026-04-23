@@ -1,8 +1,13 @@
 import subprocess
 from pathlib import Path
-
+from pydantic import BaseModel, Field
 from ball_action_spotting.scripts.ball_action.customized_predict import predict_video_from_path
-from scorevision.utils.schemas import FramePrediction
+
+class FramePrediction(BaseModel):
+    frame: int = Field(ge=0)
+    action: str
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+
 
 
 def predict_actions(video_path: Path) -> list[FramePrediction]:
@@ -29,7 +34,8 @@ def predict_actions(video_path: Path) -> list[FramePrediction]:
 
     predictions = []
     for frame_id, action in results:
-        predictions.append(FramePrediction(frame=frame_id, action=action))
+        if action.lower() == "pass":    
+            predictions.append(FramePrediction(frame=frame_id, action=action))
 
     return predictions
 

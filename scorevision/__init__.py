@@ -93,7 +93,7 @@ def os_deploy_miner_cmd(model_path: Path | None, revision: str | None, no_deploy
 @click.option("--element-id", required=True, help="Element ID to commit.")
 @click.option("--model", required=False, default=None, help="Model to use for commitment. If omitted, the default model will be used.")
 @click.option("--hotkey", required=False, default=None, help="Hotkey to use for commitment. If omitted, the default hotkey will be used.")
-def commit_os_miner(hf_revision: str, chute_id: str, chute_slug: str, element_id: str, model: str | None, hotkey: str | None):
+def commit_os_miner(hf_revision: str, chute_id: str, chute_slug: str, element_id: str, model: str | None = None, hotkey: str | None = None):
     from scorevision.utils.bittensor_helpers import on_chain_commit
     setup_logging()
 
@@ -104,8 +104,6 @@ def commit_os_miner(hf_revision: str, chute_id: str, chute_slug: str, element_id
             chute_id=chute_id,
             chute_slug=chute_slug,
             element_id=element_id,
-            model=model,
-            hotkey=hotkey,
         )
     )
 
