@@ -58,5 +58,5 @@ def predict_actions(video_path: Path) -> list[FramePrediction]:
     return predictions
 
 if __name__ == "__main__":
-    predictions = predict_actions(Path("/root/workspace/smart/private-track/benchmark-platform/backend/storage/challenges/007927500-54555/video.mp4"))
+    predictions = predict_actions(Path("/teamspace/studios/this_studio/520a249e27a046d896b95599598089.mp4"))
     print(predictions)
