@@ -1,0 +1,3 @@
+# Miner private_track — same environment as Action Spotting (AS).
+# PyTorch CUDA 12.8 (Blackwell), NumPy 2, OpenCV 4.13 — see AS/requirements.txt header.
+-r AS/requirements.txt
