@@ -56,7 +56,7 @@ def pt_deploy_miner_cmd(
     help="Private track element ID to commit. If omitted, the CLI prompts from manifest private elements.",
 )
 def commit_pt_miner_cmd(tag: str, digest: str, element_id: str | None):
-    from scorevision.cli.private_track_miner import commit_miner
+    from scorevision.cli.private_track_miner import commit_on_chain
     setup_logging()
     
     username, repo_name = get_miner_config()
