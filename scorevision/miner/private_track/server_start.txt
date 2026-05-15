@@ -2,4 +2,4 @@ pm2 start ../../../.venv/bin/python -- -m uvicorn server:app --host 0.0.0.0 --po
 
 For test:
     BLACKLIST_ENABLED=false VERIFY_ENABLED=false \
-python -m uvicorn server:app --host 0.0.0.0 --port 8000
+python -m uvicorn server:app --host 0.0.0.0 --port 8001

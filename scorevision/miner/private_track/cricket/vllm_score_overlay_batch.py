@@ -27,6 +27,8 @@ _VLLM_MAX_TOKENS = 128
 _VLLM_TEMPERATURE = 1.5
 _RECOGNITION_BATCH_SIZE = 8
 _REQUEST_TIMEOUT_SEC = 600.0
+# JPEG is far faster to encode than PNG at broadcast resolution; quality is enough for score-bug OCR.
+_IMAGE_JPEG_QUALITY = 85
 
 # Copied from private-track/prompt.txt (keep in sync if you edit the file).
 _SCORE_OVERLAY_USER_PROMPT = textwrap.dedent("""
@@ -72,9 +74,9 @@ _SCORE_OVERLAY_USER_PROMPT = textwrap.dedent("""
 """)
 
 
-def _pil_image_to_png_base64(image: Image.Image) -> str:
+def _pil_image_to_jpeg_base64(image: Image.Image) -> str:
     buf = io.BytesIO()
-    image.convert("RGB").save(buf, format="PNG")
+    image.convert("RGB").save(buf, format="JPEG", quality=_IMAGE_JPEG_QUALITY)
     return base64.standard_b64encode(buf.getvalue()).decode("ascii")
 
 
@@ -100,7 +102,7 @@ def _vllm_chat_completion_image(
     *,
     base_url: str,
     model: str,
-    image_b64_png: str,
+    image_b64_jpeg: str,
     user_text: str,
     max_tokens: int,
     temperature: float,
@@ -115,7 +117,7 @@ def _vllm_chat_completion_image(
                 "content": [
                     {
                         "type": "image_url",
-                        "image_url": {"url": f"data:image/png;base64,{image_b64_png}"},
+                        "image_url": {"url": f"data:image/jpeg;base64,{image_b64_jpeg}"},
                     },
                     {"type": "text", "text": user_text},
                 ],
@@ -162,9 +164,11 @@ def recognize_score_overlay_pil_batch(frames: list[Image.Image]) -> list[str]:
     model_id = _vllm_resolve_model_id(base_url, explicit=None)
     user_prompt = _SCORE_OVERLAY_USER_PROMPT.strip()
 
+    logger.info("Recognizing score overlay with vLLM")
     jobs: list[tuple[int, str]] = []
     for i, pil in enumerate(frames):
-        jobs.append((i, _pil_image_to_png_base64(pil)))
+        jobs.append((i, _pil_image_to_jpeg_base64(pil)))
+    logger.info("Jobs created: %d", len(jobs))
 
     n = len(jobs)
     results: list[str | None] = [None] * n
@@ -174,7 +178,7 @@ def recognize_score_overlay_pil_batch(frames: list[Image.Image]) -> list[str]:
         text = _vllm_chat_completion_image(
             base_url=base_url,
             model=model_id,
-            image_b64_png=b64,
+            image_b64_jpeg=b64,
             user_text=user_prompt,
             max_tokens=_VLLM_MAX_TOKENS,
             temperature=_VLLM_TEMPERATURE,
