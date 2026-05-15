@@ -1,0 +1,39 @@
+## Task
+
+You are analyzing a broadcast cricket match frame. Your task is to inspect the visible score bug and extract the current match situation accurately.
+
+Use only information visible in the image. Do not guess, infer, or fill missing values from cricket knowledge.
+
+## JSON Output
+
+Return a JSON object with exactly these 8 fields:
+
+{
+    "has_score_bug": true or false,
+    "target": number or null,
+    "overid": number or null,
+    "ball_in_over": number or null,
+    "kph": number or null,
+    "kph_history": array of numbers or null,
+    "runs": number or null,
+    "wickets": number or null
+}
+
+Field meanings:
+
+- "has_score_bug": true if a score bug is visible, otherwise false.
+- "target": the score set by the opposing team in the first innings, which the batting team is chasing. Only extract this if the number is explicitly labeled "target" on screen.
+- "overid": completed over number. For 12.4 overs, return 12.
+- "ball_in_over": ball number within the over. For 12.4 overs, return 4.
+- "kph": bowling speed of the latest/current/last ball, numeric value only.
+- "kph_history": visible list of ball speeds in the current over, in order if possible.
+- "runs": batting team's current total runs. For 156/4, return 156.
+- "wickets": batting team's wickets lost. For 156/4, return 4.
+
+## Rules
+
+- Return null for any value that is not visible, unreadable, or uncertain.
+- If a speed history/list is visible, set "kph_history" to those speeds and "kph" to the last one. If only a single speed is visible, set "kph" to that value and "kph_history" to null.
+- If no score bug is visible, set "has_score_bug" to false and all other fields to null.
+- Return the JSON object and nothing else. No explanations, no descriptions.
+- The JSON must contain exactly the 8 requested fields.

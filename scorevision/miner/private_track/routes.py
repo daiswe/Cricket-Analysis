@@ -15,8 +15,10 @@ async def handle_challenge(request: ChallengeRequest) -> ChallengeResponse:
     video_path = None
 
     try:
+        video_path = await download_video(request.video_url)
+
         if MINER_MODE == "cricket_delivery":
-            prediction = predict_cricket_delivery(request)
+            prediction = await predict_cricket_delivery(video_path)
             processing_time = time.perf_counter() - start_time
             logger.info(
                 "Cricket challenge completed: %s, time: %.1fs",
@@ -29,7 +31,6 @@ async def handle_challenge(request: ChallengeRequest) -> ChallengeResponse:
                 processing_time=processing_time,
             )
 
-        video_path = await download_video(request.video_url)
         predictions = predict_actions(video_path)
         processing_time = time.perf_counter() - start_time
 

@@ -75,3 +75,6 @@ my_ml_model
 my_chute.py
 **/sv_chutes.py
 
+scorevision/miner/private_track/cricket/sam3_weights/
+scorevision/miner/private_track/cricket/qwen3-vl-4b-merged-vllm/
+scorevision/miner/private_track/cricket/examples/

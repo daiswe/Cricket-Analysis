@@ -1,0 +1,1 @@
+vllm serve qwen3-vl-4b-merged-vllm --host 127.0.0.1 --port 8010 --dtype bfloat16 --gpu-memory-utilization 0.6 --max-model-len 10000

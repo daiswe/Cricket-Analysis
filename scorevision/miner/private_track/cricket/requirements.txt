@@ -1,0 +1,18 @@
+numpy
+opencv-python
+accelerate
+huggingface-hub
+transformers
+torch
+
+# Qwen3-VL (Unsloth) standalone inference bundle
+unsloth
+peft
+bitsandbytes
+hf_transfer
+pillow
+tqdm
+trl
+sentencepiece
+torchao
+protobuf
