@@ -266,7 +266,8 @@ For local development without a Bittensor wallet, disable security checks:
 sv -v deploy-pt-miner --tag test --no-push --no-start
 
 # Run with security disabled (local testing only!)
-docker run -p 8000:8000 \
+# Cricket mode needs a GPU (~20 GiB VRAM for vLLM) and NVIDIA Container Toolkit.
+docker run --gpus all -p 8000:8000 \
   -e BLACKLIST_ENABLED=false \
   -e VERIFY_ENABLED=false \
   ghcr.io/your-username/pt-solution:test
@@ -293,7 +294,7 @@ sv -v deploy-pt-miner --tag test --no-commit
 To test with full security enabled, mount your wallet directory:
 
 ```bash
-docker run -p 8000:8000 \
+docker run --gpus all -p 8000:8000 \
   -v ~/.bittensor/wallets:/root/.bittensor/wallets:ro \
   -e COLDKEY=default \
   -e HOTKEY=default \
@@ -333,7 +334,7 @@ If any of these are mismatched, your miner may appear online but still be exclud
 **For production**, always run with wallet mounted and security enabled:
 
 ```bash
-docker run -d -p 8000:8000 \
+docker run -d --gpus all -p 8000:8000 \
   -v ~/.bittensor/wallets:/root/.bittensor/wallets:ro \
   -e COLDKEY=your-coldkey \
   -e HOTKEY=your-hotkey \

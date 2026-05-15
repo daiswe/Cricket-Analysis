@@ -182,8 +182,9 @@ def start_miner_container(image: DockerImage) -> None:
     }
     env_vars = {k: v for k, v in env_vars.items() if v}
     volumes = [f"{settings.BITTENSOR_WALLET_PATH}:/root/.bittensor/wallets:ro"]
+    gpus = os.environ.get("MINER_DOCKER_GPUS", "all")
 
-    console.info(f"Starting container on port {port}")
+    console.info(f"Starting container on port {port} (gpus={gpus})")
     container_id, error = run_container(
         image,
         port,
@@ -191,6 +192,7 @@ def start_miner_container(image: DockerImage) -> None:
         env_file=env_file,
         env_vars=env_vars,
         volumes=volumes,
+        gpus=gpus,
     )
 
     if error:

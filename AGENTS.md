@@ -11,3 +11,11 @@
 - When running `git rebase`, avoid opening editors—export `GIT_EDITOR=:` and `GIT_SEQUENCE_EDITOR=:` (or pass `--no-edit`) so the default messages are used automatically.
 - Never amend commits unless you have explicit written approval in the task thread.
 - Use the Linear MCP server for all issue tracking and team collaboration; if the server is missing or misconfigured, stop and ask the user to install/enable it before continuing.
+
+## Python / `sv` CLI dependencies
+
+- `bittensor==9.12.0` requires `async-substrate-interface` **< 2** (imports `ScaleObj` from `async_substrate_interface.types`; removed in 2.x).
+- `pyproject.toml` pins `async-substrate-interface>=1.5.6,<2`. If `sv` fails with `ImportError: cannot import name 'ScaleObj'`, downgrade: `pip install "async-substrate-interface>=1.5.6,<2" "scalecodec==1.2.11"`.
+- Docker builds also pin `async-substrate-interface==1.6.4` and `scalecodec==1.2.11` in `Dockerfile` (see builder/runtime stage).
+- Run CLI from `turbovision/`: `sv -vv deploy-pt-miner ...` (after `pip install -e .` in that directory).
+- Private-track cricket miner Docker image: needs `--gpus all` for vLLM; `deploy-pt-miner` adds it via `run_container(gpus=...)`. Without a GPU host, set `SKIP_VLLM=1` for API smoke tests only.

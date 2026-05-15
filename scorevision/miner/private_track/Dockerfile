@@ -11,19 +11,24 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
+RUN pip install --no-cache-dir supervisor
+
 RUN pip install --no-cache-dir \
     fastapi uvicorn httpx pydantic opencv-python-headless cryptography \
     "fiber @ git+https://github.com/rayonlabs/fiber.git@a41ab890708757140a3cf4aae8e5af57a8b03159"
 
 COPY scorevision/miner/private_track/ ./scorevision/miner/private_track/
+RUN chmod +x ./scorevision/miner/private_track/cricket/start_vllm.sh
 COPY scorevision/utils/logging.py scorevision/utils/schemas.py ./scorevision/utils/
 RUN echo "" > scorevision/__init__.py && \
     echo "" > scorevision/miner/__init__.py && \
     echo "" > scorevision/utils/__init__.py
 
 # Install secondary requirements
-RUN pip install --no-cache-dir -r ./scorevision/miner/private_track/AS/requirements.txt
+RUN pip install --no-cache-dir -r ./scorevision/miner/private_track/cricket/requirements.txt
 
 EXPOSE 8000
 
-CMD ["uvicorn", "scorevision.miner.private_track.server:app", "--host", "0.0.0.0", "--port", "8000"]
+COPY scorevision/miner/private_track/supervisord.conf /etc/supervisord.conf
+
+CMD ["supervisord", "-c", "/etc/supervisord.conf"]
