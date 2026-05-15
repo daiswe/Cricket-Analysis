@@ -6,7 +6,7 @@ from scorevision.utils.schemas import ChallengeRequest, ChallengeResponse, Predi
 from scorevision.miner.private_track.log_config import logger
 
 # TODO: choose a single mode per miner deployment: "soccer_action" or "cricket_delivery".
-MINER_MODE = "soccer_action"
+MINER_MODE = "cricket_delivery"
 
 
 async def handle_challenge(request: ChallengeRequest) -> ChallengeResponse:

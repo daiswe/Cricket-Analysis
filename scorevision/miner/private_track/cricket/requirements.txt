@@ -1,18 +1,4 @@
-# Cricket score-overlay: SAM3 (local) + vLLM HTTP client (main.py) + vLLM serve (vllm_start.txt).
-#
-#   python -m venv .venv && source .venv/bin/activate
-#   pip install -r requirements.txt
-#
-# Host (RTX 5090 / Blackwell, once per machine — not pip):
-#   bash setup_cuda_for_vllm.sh    # cuda-toolkit-12-9 + ninja
-#
-# Start vLLM (separate terminal, ~20 GiB free VRAM):
-#   see vllm_start.txt
-
-# --- vLLM server (pulls torch, transformers, flashinfer, etc.) ---
 vllm>=0.21.0
-
-# --- SAM3 + pipeline (main.py, postprocess, score) ---
 numpy
 opencv-python
 pillow
@@ -21,3 +7,5 @@ accelerate
 huggingface-hub
 safetensors
 transformers>=5.5.0
+async-substrate-interface==1.6.4
+scalecodec==1.2.11
