@@ -2,8 +2,8 @@ import subprocess
 import sys
 import importlib.util
 from pathlib import Path
-from scorevision.utils.schemas import FramePrediction
-
+from scorevision.miner.private_track.video import get_frame_count
+from scorevision.utils.schemas import ChallengeRequest, CricketDeliveryPrediction, FramePrediction
 
 
 def predict_actions(video_path: Path) -> list[FramePrediction]:
@@ -52,6 +52,31 @@ def predict_actions(video_path: Path) -> list[FramePrediction]:
 
     return predictions
 
-if __name__ == "__main__":
-    predictions = predict_actions(Path("/teamspace/studios/this_studio/520a249e27a046d896b95599598089.mp4"))
-    print(predictions)
+
+def predict_cricket_delivery(request: ChallengeRequest) -> CricketDeliveryPrediction:
+    # TODO: Replace this stub with actual cricket model inference.
+    return CricketDeliveryPrediction(
+        match="dummy-cricket-stub",
+        matchid=-1,
+        inningsid=-1,
+        overid=-1,
+        ball_in_over=-1,
+        ballid=-1,
+        xlsx_overs="stub",
+        scorecard_overs="stub",
+        kph=-1.0,
+        release_y=-999.0,
+        release_z=-999.0,
+        bounce_x=-999.0,
+        bounce_y=-999.0,
+        impact_x=-999.0,
+        impact_y=-999.0,
+        impact_z=-999.0,
+        interception_distance=-999.0,
+        stump_y=-999.0,
+        stump_z=-999.0,
+        swing_angle=-999.0,
+        deviation=-999.0,
+        runs=-1,
+        wickets=-1,
+    )

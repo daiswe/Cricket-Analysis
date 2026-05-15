@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import random
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -7,7 +8,7 @@ from json import dumps
 from pathlib import Path
 from typing import Any, Dict, Optional
 import httpx
-from scorevision.miner.open_source.chute_template.schemas import TVPredictInput
+from scorevision.miner.open_source.chute_template.schemas import TVFrame, TVPredictInput
 from scorevision.utils.bittensor_helpers import get_subtensor, load_hotkey_keypair, reset_subtensor
 from scorevision.utils.blacklist import BlacklistAPI, fetch_blacklisted_hotkeys
 from scorevision.utils.cloudflare_helpers import emit_shard
@@ -29,6 +30,7 @@ from scorevision.validator.central.private_track.benchmark import (
 )
 from scorevision.validator.central.private_track.scoring import (
     PRIVATE_SCORING_VERSION,
+    score_cricket_prediction_with_breakdown,
     score_predictions_with_breakdown,
 )
 from scorevision.validator.central.private_track.spotcheck import PendingSpotcheck
@@ -46,6 +48,30 @@ logger = logging.getLogger(__name__)
 shutdown_event = asyncio.Event()
 
 LOG_PREFIX = "[PTRunner] "
+
+
+def _emit_shard_concurrency() -> int:
+    raw = (os.getenv("SCOREVISION_EMIT_SHARD_CONCURRENCY", "1") or "1").strip()
+    try:
+        val = int(raw)
+    except Exception:
+        val = 1
+    return max(1, val)
+
+
+_EMIT_SHARD_SEM = asyncio.Semaphore(_emit_shard_concurrency())
+
+
+async def _run_guarded(coro):
+    async with _EMIT_SHARD_SEM:
+        return await coro
+
+
+def _ground_truth_count(challenge: Challenge) -> int:
+    ground_truth = challenge.ground_truth
+    if isinstance(ground_truth, list):
+        return len(ground_truth)
+    return 1 if ground_truth is not None else 0
 
 
 def _is_weight_eligible_result(result: dict) -> bool:
@@ -84,20 +110,23 @@ async def _upload_to_private_r2(key: str, index_key: str, payload: dict, label: 
 
     client_factory = lambda: create_s3_client(cfg, error_message="Private R2 is not configured")
     try:
-        async with client_factory() as client:
-            await client.put_object(
-                Bucket=cfg.bucket,
-                Key=key,
-                Body=dumps(payload, separators=(",", ":")),
-                ContentType="application/json",
+        async def _upload():
+            async with client_factory() as client:
+                await client.put_object(
+                    Bucket=cfg.bucket,
+                    Key=key,
+                    Body=dumps(payload, separators=(",", ":")),
+                    ContentType="application/json",
+                )
+            await add_index_key_if_new(
+                client_factory=client_factory,
+                bucket=cfg.bucket,
+                key=key,
+                index_key=index_key,
             )
-        await add_index_key_if_new(
-            client_factory=client_factory,
-            bucket=cfg.bucket,
-            key=key,
-            index_key=index_key,
-        )
-        return key
+            return key
+
+        return await _run_guarded(_upload())
     except Exception as e:
         logger.error("%sFailed to upload %s: %s", LOG_PREFIX, label, e)
         return None
@@ -125,6 +154,7 @@ async def _upload_private_response_blob(
         "element_id": element_id,
         "challenge_id": challenge.challenge_id,
         "video_url": challenge.video_url,
+        "frames": [frame.model_dump(mode="json") for frame in (challenge.payload_frames or [])] or None,
         "miner_hotkey": miner.hotkey,
         "miner_uid": miner.uid,
         "predictions": response_predictions,
@@ -185,21 +215,24 @@ async def _upload_shard(results: list[dict], block: int, hotkey_ss58: str) -> st
     )
 
     try:
-        async with client_factory() as client:
-            await client.put_object(
-                Bucket=cfg.bucket,
-                Key=key,
-                Body=dumps([_strip_for_public_shard(r) for r in results], separators=(",", ":")),
-                ContentType="application/json",
+        async def _upload():
+            async with client_factory() as client:
+                await client.put_object(
+                    Bucket=cfg.bucket,
+                    Key=key,
+                    Body=dumps([_strip_for_public_shard(r) for r in results], separators=(",", ":")),
+                    ContentType="application/json",
+                )
+            await add_index_key_if_new(
+                client_factory=client_factory,
+                bucket=cfg.bucket,
+                key=key,
+                index_key=index_key,
             )
-        await add_index_key_if_new(
-            client_factory=client_factory,
-            bucket=cfg.bucket,
-            key=key,
-            index_key=index_key,
-        )
-        logger.info("Uploaded shard: %s", key)
-        return key
+            logger.info("Uploaded shard: %s", key)
+            return key
+
+        return await _run_guarded(_upload())
     except Exception as e:
         logger.error("Failed to upload shard: %s", e)
         return None
@@ -285,16 +318,34 @@ async def _challenge_miner(
         benchmark_result = None
 
         if is_scored:
-            score, score_breakdown = score_predictions_with_breakdown(
-                response.predictions,
-                challenge.ground_truth,
-                pillar_weights=pillar_weights,
-            )
-            pred_count = len(response.predictions)
-            response_predictions = [pred.model_dump() for pred in response.predictions]
-            benchmark_result = _safe_compute_benchmark(
-                response.predictions, challenge.ground_truth, miner.hotkey
-            )
+            if challenge.groundtruth_type == "cricket_delivery":
+                cricket_prediction = None
+                if response.prediction is not None and hasattr(response.prediction, "item"):
+                    cricket_prediction = response.prediction.item
+                score, field_breakdown = score_cricket_prediction_with_breakdown(
+                    cricket_prediction,
+                    challenge.ground_truth,
+                )
+                if pillar_weights and "cricket_scoring" in pillar_weights:
+                    score_breakdown = {"cricket_scoring": score}
+                else:
+                    score_breakdown = field_breakdown
+                pred_count = response.prediction_count
+                response_predictions = (
+                    [cricket_prediction.model_dump(mode="json")] if cricket_prediction else []
+                )
+                benchmark_result = None
+            else:
+                score, score_breakdown = score_predictions_with_breakdown(
+                    response.predictions or [],
+                    challenge.ground_truth,
+                    pillar_weights=pillar_weights,
+                )
+                pred_count = len(response.predictions or [])
+                response_predictions = [pred.model_dump() for pred in (response.predictions or [])]
+                benchmark_result = _safe_compute_benchmark(
+                    response.predictions or [], challenge.ground_truth, miner.hotkey
+                )
         else:
             score = 0.0
             pred_count = 0
@@ -326,11 +377,11 @@ async def _challenge_miner(
             miner_uid=miner.uid,
             score=score,
             prediction_count=pred_count,
-            ground_truth_count=len(challenge.ground_truth),
+            ground_truth_count=_ground_truth_count(challenge),
             processing_time=attempt.elapsed_s,
             timestamp=datetime.now(timezone.utc).isoformat(),
             block=block,
-            video_url=challenge.video_url,
+            video_url=challenge.video_url or "",
             response_time_s=attempt.elapsed_s,
             timed_out=attempt.timed_out,
             image_repo=miner.image_repo,
@@ -348,11 +399,11 @@ async def _challenge_miner(
             miner_uid=miner.uid,
             score=0.0,
             prediction_count=0,
-            ground_truth_count=len(challenge.ground_truth),
+            ground_truth_count=_ground_truth_count(challenge),
             processing_time=0.0,
             timestamp=datetime.now(timezone.utc).isoformat(),
             block=block,
-            video_url=challenge.video_url,
+            video_url=challenge.video_url or "",
             timed_out=True,
             image_repo=miner.image_repo,
             image_tag=miner.image_tag,
@@ -372,9 +423,17 @@ async def _emit_private_score_to_public_db(
     private_responses_key: str | None,
     trigger_block: int,
 ) -> None:
+    payload_frames = None
+    if challenge.payload_frames:
+        payload_frames = [TVFrame(**frame.model_dump(mode="json")) for frame in challenge.payload_frames]
+
     challenge_obj = SVChallenge(
         env="private-track",
-        payload=TVPredictInput(url=challenge.video_url, meta={"track": "private"}),
+        payload=TVPredictInput(
+            url=challenge.video_url,
+            frames=payload_frames,
+            meta={"track": "private"},
+        ),
         meta={
             "source": "private_track",
             "task_id": challenge.challenge_id,
@@ -416,7 +475,6 @@ async def _emit_private_score_to_public_db(
         latency_p95_ms=latency_ms,
         latency_pass=not timed_out,
         rtf=None,
-        scored_frame_numbers=[gt.frame for gt in challenge.ground_truth],
     )
     commitment_meta = {
         "track": "private",
@@ -427,7 +485,7 @@ async def _emit_private_score_to_public_db(
         "image_digest": result.get("image_digest"),
     }
 
-    await emit_shard(
+    await _run_guarded(emit_shard(
         slug=f"private-{miner.uid}",
         challenge=challenge_obj,
         miner_run=miner_run,
@@ -444,7 +502,7 @@ async def _emit_private_score_to_public_db(
         commit_block=miner.commit_block,
         store_response_blob=False,
         responses_key_override=private_responses_key,
-    )
+    ))
 
 
 def _log_runner_task_failure(task: asyncio.Task, element_id: str, block: int) -> None:
@@ -472,6 +530,12 @@ async def _run_challenge_for_element(
     try:
         settings = get_settings()
         element = manifest.get_element(element_id)
+        raw_groundtruth_type = getattr(element, "groundtruth_type", "soccer_action")
+        groundtruth_type = (
+            str(raw_groundtruth_type.value)
+            if hasattr(raw_groundtruth_type, "value")
+            else str(raw_groundtruth_type or "soccer_action")
+        )
         pillar_weights: dict[str, float] | None = None
         if element and element.metrics and element.metrics.pillars:
             pillar_weights = {
@@ -500,6 +564,7 @@ async def _run_challenge_for_element(
             manifest_hash=manifest.hash,
             element_id=element_id,
             keypair=keypair,
+            groundtruth_type=groundtruth_type,
         )
         if not challenge:
             logger.warning("%sNo valid challenge for element=%s", LOG_PREFIX, element_id)

@@ -58,7 +58,31 @@ HARDCODED_BLACKLIST_HOTKEYS: set[str] = {
     "5CfGbGvZz6YUUPT84ntoGHANy1ddk9xGJiaQZVEb9Qi57Foc",
     "5CG3NLAVRzs1uxqFHTjUaSESW4N7PLFYrRosjuh7JRKFoYmi",
     "5CqKodaU2F5atWnLBivA2TeQWoJ9jxfPwADQ2HAWfAQHNsZV",
+    "5CmCgAKAW1B3YmBDeVJxxd2MbhMeC6n1esJsVFdb2qUvD55r",
+    "5Fnx48i6A6KtN9a8pAxQDZDQo3Z49JeviaLkcJUbLB9yCM4Q",
+    "5HBK3g2PURYZ99ufLRCfoqEga6ScT8KzVerxk54BELF7hZvu",
+    "5FZiTikQum61QyzWaaGmsiKmH1eX2jLcZ61V2E2WBg1QAAYV",
+    "5C81gi3bXLbAWccH6VFY5T7BNhv9usEMdtwxHUVqeFPJ3zy9",
 }
+
+
+def _top_rows(
+    rows: list[dict[str, float | int | str]],
+    *,
+    min_samples: int,
+    max_samples: int | None = None,
+    top_k: int = 3,
+) -> list[dict[str, float | int | str]]:
+    selected: list[dict[str, float | int | str]] = []
+    for row in rows:
+        n = int(row.get("n_challenges", 0))
+        if n < min_samples:
+            continue
+        if max_samples is not None and n > max_samples:
+            continue
+        selected.append(row)
+    selected.sort(key=lambda r: (float(r["avg_score"]), int(r["n_challenges"])), reverse=True)
+    return selected[: max(0, int(top_k))]
 
 
 @lru_cache(maxsize=1)
@@ -251,6 +275,7 @@ async def weights_loop(
         if settings.BLACKLIST_API_URL
         else None
     )
+    get_block_timeout = float(os.getenv("SV_GET_CURRENT_BLOCK_TIMEOUT_S", "12"))
 
     while not shutdown_event.is_set():
         try:
@@ -261,7 +286,28 @@ async def weights_loop(
             if subtensor is None:
                 subtensor = await get_subtensor()
 
-            block = await subtensor.get_current_block()
+            try:
+                block = await asyncio.wait_for(
+                    subtensor.get_current_block(),
+                    timeout=get_block_timeout,
+                )
+            except asyncio.TimeoutError:
+                logger.warning(
+                    "[weights] get_current_block() timed out after %.1fs; resetting subtensor",
+                    get_block_timeout,
+                )
+                VALIDATOR_LOOP_TOTAL.labels(outcome="subtensor_error").inc()
+                reset_subtensor()
+                subtensor = None
+                await asyncio.sleep(2.0)
+                continue
+            except (KeyError, ConnectionError, RuntimeError) as err:
+                logger.warning("[weights] get_current_block error (%s); resetting subtensor", err)
+                VALIDATOR_LOOP_TOTAL.labels(outcome="subtensor_error").inc()
+                reset_subtensor()
+                subtensor = None
+                await asyncio.sleep(2.0)
+                continue
             VALIDATOR_BLOCK_HEIGHT.set(block)
 
             current_window_id = get_current_window_id(block, tempo=tempo)
@@ -318,19 +364,29 @@ async def weights_loop(
                     weights_by_uid = {fallback_uid: 1.0}
                 else:
                     private_min_samples = settings.PRIVATE_AUDIT_MIN_SAMPLES
+                    public_min_samples = max(1, int(settings.SCOREVISION_PUBLIC_MIN_CHALLENGES or m_min))
+                    public_eval_window_days = settings.SCOREVISION_PUBLIC_EVAL_WINDOW_DAYS
+                    public_tail_blocks = days_to_blocks(public_eval_window_days) or effective_tail
                     elements = [(eid, max(0.0, float(w)), eval_window_days, track) for (eid, w, eval_window_days, track) in elements]
                     max_tail_used = 0
 
                     for element_id, elem_weight, eval_window_days, track in elements:
-                        tail_from_eval = days_to_blocks(eval_window_days)
-                        tail_for_element = tail_from_eval if tail_from_eval is not None else effective_tail
+                        is_private = track == "private"
+                        if is_private:
+                            tail_from_eval = days_to_blocks(eval_window_days)
+                            tail_for_element = tail_from_eval if tail_from_eval is not None else effective_tail
+                        else:
+                            tail_for_element = public_tail_blocks
                         max_tail_used = max(max_tail_used, tail_for_element)
                         baseline_theta = None
+                        first_block = None
                         try:
                             elem = manifest.get_element(id=element_id)
                             baseline_theta = getattr(elem, "baseline_theta", None) if elem is not None else None
+                            first_block = getattr(elem, "first_block", None) if elem is not None else None
                         except Exception:
                             baseline_theta = None
+                            first_block = None
 
                         logger.info(
                             "[weights] element=%s track=%s eval_window_days=%s -> tail_blocks=%d",
@@ -343,14 +399,15 @@ async def weights_loop(
                         winner_uid = None
                         winner_meta = None
 
-                        lane = "private" if track == "private" else "public"
-                        min_samples = private_min_samples if track == "private" else m_min
-                        winner_uid, _, winner_meta = await get_winner_for_element(
+                        lane = "private" if is_private else "public"
+                        min_samples = private_min_samples if is_private else public_min_samples
+                        winner_uid, winner_scores_by_uid, winner_meta, sample_rows_all = await get_winner_for_element(
                             element_id=element_id,
                             current_window_id=current_window_id,
                             tail=tail_for_element,
                             m_min=min_samples,
                             baseline_theta=baseline_theta,
+                            first_block=first_block,
                             blacklisted_hotkeys=blacklisted_hotkeys,
                             validator_hotkey_ss58=validator_hotkey_ss58,
                             lane=lane,
@@ -361,19 +418,51 @@ async def weights_loop(
                             continue
 
                         share = float(elem_weight)
+                        groundtruth_type = (
+                            str(getattr(elem, "groundtruth_type", "") or "").strip().lower()
+                            if elem is not None
+                            else ""
+                        )
+                        if is_private and groundtruth_type == "cricket_delivery":
+                            winner_score_raw = float(winner_scores_by_uid.get(winner_uid, 0.0) or 0.0)
+                            winner_score = max(0.0, min(1.0, winner_score_raw))
+                            share = share * winner_score
+                            logger.info(
+                                "[weights] Cricket private weighting enabled element=%s winner_uid=%d elem_weight=%.6f winner_score=%.6f share=%.6f",
+                                element_id,
+                                winner_uid,
+                                elem_weight,
+                                winner_score,
+                                share,
+                            )
+
                         weights_by_uid[winner_uid] = weights_by_uid.get(winner_uid, 0.0) + share
 
                         logger.info(
-                            "[weights] Element=%s winner_uid=%d elem_weight=%.6f",
+                            "[weights] Element=%s winner_uid=%d elem_weight=%.6f share=%.6f",
                             element_id,
                             winner_uid,
                             elem_weight,
+                            share,
                         )
                         if winner_meta and winner_meta.get("hotkey"):
+                            top_3_official = _top_rows(
+                                sample_rows_all,
+                                min_samples=min_samples,
+                                top_k=3,
+                            )
+                            top_3_watchlist = _top_rows(
+                                sample_rows_all,
+                                min_samples=20,
+                                max_samples=29,
+                                top_k=3,
+                            )
                             winners_by_element[element_id] = {
                                 "winner_hotkey": winner_meta.get("hotkey"),
                                 "chute_id": winner_meta.get("chute_id"),
                                 "slug": winner_meta.get("slug"),
+                                "top_3_official": top_3_official,
+                                "top_3_watchlist": top_3_watchlist,
                             }
 
                 if blacklisted_hotkeys:

@@ -4,8 +4,10 @@ from logging import getLogger
 from pathlib import Path
 import click
 from scorevision.cli.audit_validator import audit_validator
+from scorevision.cli.benchmark import benchmark_cli
 from scorevision.cli.central_validator import central_validator
 from scorevision.cli.elements import elements_cli
+from scorevision.cli.index_maintenance import index_cli
 from scorevision.cli.manifest import manifest_cli
 from scorevision.utils.logging import setup_logging
 from scorevision.utils.settings import get_settings
@@ -68,7 +70,11 @@ def commit_pt_miner_cmd(tag: str, digest: str, element_id: str | None):
 @click.option("--revision", default=None, help="Explicit revision SHA to commit (otherwise auto-detected).")
 @click.option("--no-deploy", is_flag=True, help="Skip Chutes deployment (HF only).")
 @click.option("--no-commit", is_flag=True, help="Skip on-chain commitment (print payload only).")
-@click.option("--element-id", required=True, help="Element ID this miner is committing to (e.g. 'bbox', 'keypoints', '0', '1', etc.).")
+@click.option(
+    "--element-id",
+    default=None,
+    help="Element ID this miner commits to. If omitted, the CLI prompts from manifest element IDs.",
+)
 def os_deploy_miner_cmd(model_path: Path | None, revision: str | None, no_deploy: bool, no_commit: bool, element_id: str | None):
     from scorevision.cli.open_source_miner import deploy_miner
     setup_logging()
@@ -160,6 +166,8 @@ def validate_cmd(tail: int, m_min: int, tempo: int, manifest_path):
 
 
 app.add_command(audit_validator)
+app.add_command(benchmark_cli)
 app.add_command(central_validator)
+app.add_command(index_cli)
 app.add_command(manifest_cli)
 app.add_command(elements_cli)
