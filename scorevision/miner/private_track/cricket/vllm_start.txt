@@ -1,1 +1,7 @@
-vllm serve qwen3-vl-4b-merged-vllm --host 127.0.0.1 --port 8010 --dtype bfloat16 --gpu-memory-utilization 0.6 --max-model-len 10000
+# Once per machine (RTX 5090 / Blackwell): bash setup_cuda_for_vllm.sh
+# Needs ~20 GiB free GPU VRAM — stop other CUDA jobs on GPU 0 first.
+
+export CUDA_HOME="${CUDA_HOME:-/usr/local/cuda}"
+export PATH="${CUDA_HOME}/bin:${PATH}"
+
+vllm serve qwen3-vl-4b-merged-vllm --host 127.0.0.1 --port 8010 --dtype bfloat16 --gpu-memory-utilization 0.55 --max-model-len 10000

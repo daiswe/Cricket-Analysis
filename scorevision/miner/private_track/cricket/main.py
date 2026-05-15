@@ -12,17 +12,17 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from scorevision.utils.schemas import CricketDeliveryPrediction
-
-if __package__ is None:
+if not __package__:
     import postprocess_score_overlay as post
     import sam3_score_overlay_boxes as sam3
     import score as scoring
+    from score import CricketDeliveryPrediction
     import vllm_score_overlay_batch as vl
 else:
     from . import postprocess_score_overlay as post
     from . import sam3_score_overlay_boxes as sam3
     from . import score as scoring
+    from .score import CricketDeliveryPrediction
     from . import vllm_score_overlay_batch as vl
 
 
