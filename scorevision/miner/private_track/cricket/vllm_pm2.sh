@@ -1,5 +1,3 @@
-#!/usr/bin/env bash
-set -euo pipefail
 cd "$(dirname "$0")"
 VENV=/root/workspace/smart/Cricket/private-track/turbovision/.venv
 export PATH="${VENV}/bin:${CUDA_HOME:-/usr/local/cuda}/bin:${PATH}"

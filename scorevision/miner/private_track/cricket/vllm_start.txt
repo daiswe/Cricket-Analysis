@@ -1,4 +1,1 @@
-# From cricket/ (turbovision/.venv must have vllm installed):
-VENV=/root/workspace/smart/Cricket/private-track/turbovision/.venv
-export PATH="${VENV}/bin:${CUDA_HOME:-/usr/local/cuda}/bin:${PATH}"
-${VENV}/bin/vllm serve qwen3-vl-4b-merged-vllm --host 127.0.0.1 --port 8010 --dtype bfloat16 --gpu-memory-utilization 0.55 --max-model-len 10000
+pm2 start vllm --interpreter none --cwd . -- serve qwen3-vl-4b-merged-vllm --host 127.0.0.1 --port 8010 --dtype bfloat16 --gpu-memory-utilization 0.6 --max-model-len 10000

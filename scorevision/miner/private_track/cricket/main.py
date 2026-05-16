@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Video → 1 Hz frames → SAM3 boxes per frame → vLLM batch (OpenAI API on :8010)."""
+"""Video → 1 Hz frames → SAM3 score-bug gate → vLLM batch on passing frames (:8010)."""
 
 from __future__ import annotations
 
@@ -61,36 +61,38 @@ def _read_frames_one_per_second(video_path: Path) -> list[tuple[int, np.ndarray]
     return out
 
 
-def run_pipeline(video_path: Path) -> tuple[list[list[tuple[int, int, int, int]]], list[str]]:
-    """SAM3 boxes (deduped xyxy per frame) then vLLM strings (same frame order)."""
+def run_pipeline(video_path: Path) -> list[str]:
+    """SAM3 gate (score-bug boxes) then vLLM on frames that pass; returns model text only."""
     indexed = _read_frames_one_per_second(video_path)
     if not indexed:
-        return [], []
+        return []
 
-    boxes_per_frame: list[list[tuple[int, int, int, int]]] = []
+    frames_with_score_bug: list[np.ndarray] = []
     try:
         for _idx, bgr in indexed:
-            boxes_per_frame.append(sam3.detect_score_overlay_boxes_bgr(bgr))
+            if sam3.detect_score_overlay_boxes_bgr(bgr):
+                frames_with_score_bug.append(bgr)
     finally:
         sam3.unload_sam3()
 
+    if not frames_with_score_bug:
+        return []
+
     pil_frames: list[Image.Image] = []
-    for _idx, bgr in indexed:
+    for bgr in frames_with_score_bug:
         rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
         pil_frames.append(Image.fromarray(rgb))
 
-    texts = vl.recognize_score_overlay_pil_batch(pil_frames)
-    return boxes_per_frame, texts
+    return vl.recognize_score_overlay_pil_batch(pil_frames)
 
 
 def predict_cricket_delivery_from_video(video_path: Path) -> CricketDeliveryPrediction:
     """Run SAM3 + vLLM + postprocess and return a validated delivery prediction."""
     video_path = video_path.expanduser().resolve()
     logger = logging.getLogger(__name__)
-    boxes, texts = run_pipeline(video_path)
-    logger.info("frames=%d boxes_per_frame=%s", len(boxes), [len(b) for b in boxes])
-    logger.info("vl_responses=%d", len(texts))
-    prediction_dict = post.postprocess_score_overlay_results(boxes, texts)
+    texts = run_pipeline(video_path)
+    logger.info("vl_responses=%d (after SAM3 score-bug filter)", len(texts))
+    prediction_dict = post.postprocess_score_overlay_results(texts)
     logger.info("CricketDeliveryPrediction: %s", prediction_dict)
     return CricketDeliveryPrediction(**prediction_dict)
 

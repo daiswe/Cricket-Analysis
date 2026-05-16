@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
 """Post-process the outputs of ``main.run_pipeline`` into a ``CricketDeliveryPrediction``.
 
-Single public entrypoint: ``postprocess_score_overlay_results(boxes, texts)``.
+Single public entrypoint: ``postprocess_score_overlay_results(texts)``.
 
 Inputs come straight from ``run_pipeline``:
 
-- ``boxes``: ``list[list[(x1, y1, x2, y2)]]`` — deduped SAM3 xyxy per sampled frame.
-- ``texts``: ``list[str]`` — raw vLLM ``chat/completions`` strings (one per frame).
+- ``texts``: ``list[str]`` — raw vLLM ``chat/completions`` strings (one per SAM3-filtered frame).
 
 For each frame the helper tries to parse the vLLM response as the score-bug JSON object
 documented in ``prompt.txt`` (8 fields). After per-field aggregation it crafts a dict
 shaped like ``turbovision/scorevision/utils/schemas.py::CricketDeliveryPrediction``.
-Both input lists must have the same length.
 """
 
 from __future__ import annotations
@@ -74,10 +72,7 @@ _KPH_MAX = 160.0
 _RUNS_MAX_GAP = 6
 
 
-def _aggregate_score_bug_stats(
-    boxes: list[list[tuple[int, int, int, int]]],
-    texts: list[str],
-) -> dict[str, Counter]:
+def _aggregate_score_bug_stats(texts: list[str]) -> dict[str, Counter]:
     """Walk frames and build per-field ``Counter`` distributions.
 
     Frames with unparseable JSON or ``has_score_bug=false`` are skipped. Null values per
@@ -86,11 +81,6 @@ def _aggregate_score_bug_stats(
     keyed as a ``tuple[float, ...]``. ``runs`` and ``wickets`` are swapped when both are
     present and ``wickets > runs`` (so the larger value is always counted as runs).
     """
-    if len(boxes) != len(texts):
-        raise ValueError(
-            f"boxes/texts length mismatch: {len(boxes)} vs {len(texts)}"
-        )
-
     target_stats: Counter[float] = Counter()
     over_ball_stats: Counter[int] = Counter()
     kph_stats: Counter[float] = Counter()
@@ -98,7 +88,7 @@ def _aggregate_score_bug_stats(
     runs_stats: Counter[float] = Counter()
     wickets_stats: Counter[float] = Counter()
 
-    for _bs, raw in zip(boxes, texts):
+    for raw in texts:
         parsed, _err = _extract_json_object(raw)
         if parsed is None:
             continue
@@ -255,10 +245,7 @@ def _craft_cricket_delivery_prediction(
     }
 
 
-def postprocess_score_overlay_results(
-    boxes: list[list[tuple[int, int, int, int]]],
-    texts: list[str],
-) -> dict[str, Any]:
+def postprocess_score_overlay_results(texts: list[str]) -> dict[str, Any]:
     """Aggregate per-field stats and craft a ``CricketDeliveryPrediction``-shaped dict.
 
     Field rules:
@@ -272,5 +259,5 @@ def postprocess_score_overlay_results(
     - ``wickets``: ``1`` only when the top-2 most common cumulative ``wickets`` values
       differ by exactly one; else ``0``.
     """
-    stats = _aggregate_score_bug_stats(boxes, texts)
+    stats = _aggregate_score_bug_stats(texts)
     return _craft_cricket_delivery_prediction(stats, n_frames=len(texts))
