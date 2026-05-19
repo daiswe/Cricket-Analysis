@@ -1,9 +1,15 @@
 import os
+from pathlib import Path
+
+from dotenv import load_dotenv
 from fastapi import Depends, Header, HTTPException, Request
+
 from fiber import constants as cst
 from fiber import utils
 from fiber.chain import signatures
 from fiber.miner.security.nonce_management import NonceManager
+
+load_dotenv()
 
 BLACKLIST_ENABLED = os.environ.get("BLACKLIST_ENABLED", "true").lower() in ("true", "1", "yes")
 VERIFY_ENABLED = os.environ.get("VERIFY_ENABLED", "true").lower() in ("true", "1", "yes")
