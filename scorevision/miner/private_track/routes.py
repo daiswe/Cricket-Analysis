@@ -5,19 +5,16 @@ from scorevision.miner.private_track.video import delete_video, download_video
 from scorevision.utils.schemas import ChallengeRequest, ChallengeResponse, PredictionPayload
 from scorevision.miner.private_track.log_config import logger
 
-# TODO: choose a single mode per miner deployment: "soccer_action" or "cricket_delivery".
-MINER_MODE = "cricket_delivery"
-
-
 async def handle_challenge(request: ChallengeRequest) -> ChallengeResponse:
     logger.info(f"Challenge received: {request.challenge_id}")
     start_time = time.perf_counter()
     video_path = None
 
     try:
-        video_path = await download_video(request.video_url)
+        video_url = request.video_url or ""
 
-        if MINER_MODE == "cricket_delivery":
+        if "cricket" in video_url:
+            video_path = await download_video(video_url)
             prediction = await predict_cricket_delivery(video_path)
             processing_time = time.perf_counter() - start_time
             logger.info(
@@ -30,6 +27,7 @@ async def handle_challenge(request: ChallengeRequest) -> ChallengeResponse:
                 prediction=PredictionPayload(type="cricket_delivery", item=prediction),
                 processing_time=processing_time,
             )
+        return None
 
         predictions = predict_actions(video_path)
         processing_time = time.perf_counter() - start_time

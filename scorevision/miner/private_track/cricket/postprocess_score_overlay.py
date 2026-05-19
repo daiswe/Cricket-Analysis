@@ -218,15 +218,24 @@ def _craft_cricket_delivery_prediction(
 ) -> dict[str, Any]:
     """Build a dict shaped like ``CricketDeliveryPrediction`` from aggregated counters."""
     overid, ball_in_over = _decode_over_ball(stats["over_ball"])
+    if overid is not None and ball_in_over is not None:
+        ballid = (overid - 1) * 6 + ball_in_over
+        xlsx_overs = f"{overid}.{ball_in_over:02d}"
+        scorecard_overs = f"{overid - 1}.{ball_in_over}"
+    else:
+        ballid = None
+        xlsx_overs = None
+        scorecard_overs = None
+
     return {
         "match": None,
         "matchid": None,
         "inningsid": _innings_id_from_target(stats["target"], n_frames),
         "overid": overid,
         "ball_in_over": ball_in_over,
-        "ballid": (overid - 1) * 6 + ball_in_over,
-        "xlsx_overs": f"{overid}.{ball_in_over:02d}",
-        "scorecard_overs": f"{overid - 1}.{ball_in_over}",
+        "ballid": ballid,
+        "xlsx_overs": xlsx_overs,
+        "scorecard_overs": scorecard_overs,
         "kph": _select_kph(stats["kph"]),
         "release_y": -0.6,
         "release_z": 2.1,
